@@ -1,0 +1,15 @@
+# Config for keymap.svg. Regenerate (from repo root):
+#   keymap -c keymap-drawer.yaml parse -z config/adv360.keymap > /tmp/km.yaml
+#   keymap -c keymap-drawer.yaml draw /tmp/km.yaml --dts-layout <adv360pro-layouts.dtsi> -s Base Fn Mod > keymap.svg
+# Layout file lives in the build image: docker run --rm zmk cat /app/zmk/app/boards/arm/adv360pro/adv360pro-layouts.dtsi
+parse_config:
+  raw_binding_map:
+    "&kp LGUI": {t: "⌘ Cmd", type: cmd}
+    "&kp RGUI": {t: "⌘ Cmd", type: cmd}
+    "&kp LALT": "⌥ Opt"
+    "&kp LCTRL": "⌃ Ctrl"
+    "&kp LSHFT": "⇧ Shift"
+    "&kp RSHFT": "⇧ Shift"
+draw_config:
+  svg_extra_style: |
+    rect.cmd { fill: #ffcf70; stroke: #d98c00; stroke-width: 2; }
