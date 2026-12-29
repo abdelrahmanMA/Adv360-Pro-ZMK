@@ -86,6 +86,7 @@ The thumb `Home`/`End` keys scroll the page on macOS; they don't move the cursor
 | Backlight brighter / dimmer | Mod + ↑ / ↓ |
 | Indicator LEDs on/off | Mod + Space |
 | Battery level (shown on LEDs) | Mod + macro4 (right half, blank key left of H) |
+| Battery % of each half | Mac menu bar, via Hammerspoon: [hammerspoon/adv360-battery.lua](hammerspoon/adv360-battery.lua) |
 | Type firmware version | Mod + V |
 | Bootloader (for flashing) | left half: Mod + macro1 (blank key right of T) · right half: Mod + macro3 (blank key left of Y) |
 | Unlock for ZMK Studio | Mod + Esc |
