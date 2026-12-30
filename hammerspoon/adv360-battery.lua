@@ -1,5 +1,5 @@
 -- macOS menu bar item showing the battery of both Adv360 Pro halves, for Hammerspoon.
--- The Bluetooth menu only ever shows the left half.
+-- The Bluetooth menu only ever shows the left half. The item disappears while the keyboard is not connected.
 --
 -- Needs the firmware in this repo: adv360_left_defconfig turns on battery reporting and passes the
 -- right half's level along as a second battery.
@@ -25,7 +25,8 @@ local kbChargePerHour = {30, 35}
 -- reading, charging = on USB, at = when it was read, hold = estimate kept for a moment after unplugging.
 -- Saved in settings so a config reload mid-charge doesn't forget how long it has been charging.
 local kbState = hs.settings.get("kbBattery") or {}
-kbBatteryMenu = hs.menubar.new() -- global so it isn't garbage collected
+kbBatteryMenu = hs.menubar.new(false) -- hidden until the keyboard is seen; global so it isn't garbage collected
+local kbMenu -- the dropdown, defined further down
 
 -- One battery pill per half with the percentage cut out of it (charged part solid, the rest faint),
 -- a bolt in place of the terminal nub while on USB, and optionally L / R in front. Returned as a
@@ -78,6 +79,12 @@ local function updateKbBattery()
     for pct in hs.execute("pmset -g accps"):gmatch("Adv360 Pro[^\n]-(%d+)%%") do
         table.insert(raw, 1, tonumber(pct)) -- prepend: pmset order is right, left; we show left, right
     end
+    if #raw == 0 then
+        -- Keyboard not connected: no menu bar item at all. kbState is left alone, so charging that
+        -- began before it dropped off is still counted when it comes back.
+        if kbBatteryMenu:isInMenuBar() then kbBatteryMenu:removeFromMenuBar() end
+        return
+    end
     -- ponytail: "charging" = that half is plugged into this Mac's USB. The keyboard doesn't report
     -- charge state over Bluetooth, so a wall charger or another computer goes unnoticed.
     -- Over USB the left half is named "Adv360 Pro" and the right "Adv360 Pro rt" (ZMK_KEYBOARD_NAME).
@@ -115,14 +122,14 @@ local function updateKbBattery()
         kbState[i] = half
     end
     hs.settings.set("kbBattery", kbState)
-    if #kbState > 0 then
-        kbBatteryMenu:setIcon(kbIcon(kbState, true)):setTitle("")
-    else
-        kbBatteryMenu:setIcon(nil):setTitle("⌨ –")
+    if not kbBatteryMenu:isInMenuBar() then
+        kbBatteryMenu:returnToMenuBar()
+        kbBatteryMenu:setMenu(kbMenu)
     end
+    kbBatteryMenu:setIcon(kbIcon(kbState, true)):setTitle("")
 end
 
-kbBatteryMenu:setMenu(function()
+kbMenu = function()
     updateKbBattery() -- fresh numbers every time the menu opens
     local items = {}
     for i, half in ipairs(kbState) do
@@ -133,16 +140,15 @@ kbBatteryMenu:setMenu(function()
         end
         items[#items + 1] = {title = title, image = kbIcon({half}, false)}
     end
-    if #items == 0 then
-        items[1] = {title = "Adv360 Pro not connected", disabled = true}
-    end
     items[#items + 1] = {title = "-"}
     items[#items + 1] = {title = "Bluetooth Settings…", fn = function()
         hs.urlevent.openURL("x-apple.systempreferences:com.apple.BluetoothSettings")
     end}
     return items
-end)
-kbBatteryTimer = hs.timer.doEvery(300, updateKbBattery) -- 5 min; battery moves slowly
+end
+-- Every minute: the level moves slowly, but this is also what notices the keyboard connecting or
+-- dropping off, and both checks are cheap.
+kbBatteryTimer = hs.timer.doEvery(60, updateKbBattery)
 kbUsbWatcher = hs.usb.watcher.new(function(event) -- show/hide the bolt as soon as a half is (un)plugged
     if (event.productName or ""):find("Adv360 Pro", 1, true) then
         -- once now for the bolt, once more after the keyboard has sent a fresh reading; global so the

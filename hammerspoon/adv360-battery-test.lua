@@ -4,7 +4,7 @@
 table.unpack = table.unpack or unpack
 local script = (arg[0]:match("(.*/)") or "./") .. "adv360-battery.lua"
 
-local clock, pmset, usb, menuFn, saved = 1000, "", "", nil, nil
+local clock, pmset, usb, menuFn, saved, inBar = 1000, "", "", nil, nil, false
 os.time = function() return clock end
 -- An object whose every method returns itself: enough to stand in for menu bar, canvas, timers.
 local function chain()
@@ -13,9 +13,13 @@ local function chain()
 end
 hs = {
     execute = function(cmd) return cmd:find("pmset") and pmset or usb end,
-    menubar = {new = function()
+    menubar = {new = function(inMenuBar)
         local o = chain()
+        inBar = inMenuBar ~= false
         o.setMenu = function(self, fn) menuFn = fn; return self end
+        o.isInMenuBar = function() return inBar end
+        o.removeFromMenuBar = function(self) inBar = false; return self end
+        o.returnToMenuBar = function(self) inBar = true; return self end
         return o
     end},
     timer = {doEvery = chain, doAfter = chain},
@@ -77,6 +81,24 @@ setReadings(80, 50, true, false)
 saved = nil
 dofile(script) -- first ever run, left already charging
 poll(0,   80, 50, true,  false, "about 43% chg(raw 80)", "50%", "no history: reading minus offset")
+
+print("-- hidden while the keyboard is not connected --")
+local function check(ok, what)
+    if not ok then fails = fails + 1 end
+    print((ok and "ok   " or "FAIL ") .. what)
+end
+check(inBar, "shown while connected")
+poll(1,   80, 50, true,  false, "about 43% chg(raw 80)", "50%", "still charging before it drops off")
+clock = clock + 60
+pmset = "" -- keyboard gone: pmset lists nothing for it
+menuFn()
+check(not inBar, "keyboard gone -> item removed from the menu bar")
+poll(59,  95, 50, true,  false, "about 73% chg(raw 95)", "50%", "back an hour later: charge during the gap is counted")
+check(inBar, "keyboard back -> item returns")
+pmset = ""
+saved = nil
+dofile(script)
+check(not inBar, "config loaded with no keyboard -> nothing shown")
 
 print(fails == 0 and "ALL PASS" or (fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)
